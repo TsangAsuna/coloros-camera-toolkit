@@ -21,15 +21,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-    </application>
 
-    <meta-data
-        android:name="xposedmodule"
-        android:value="true" />
-    <meta-data
-        android:name="xposeddescription"
-        android:value="ColorOS 相机工具箱：启动相机时关闭自动 HDR，拍照 JPEG 图片质量可调" />
-    <meta-data
-        android:name="xposedminversion"
-        android:value="93" />
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="ColorOS 相机工具箱：启动相机时关闭自动 HDR，拍照 JPEG 图片质量可调" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+    </application>
 </manifest>
