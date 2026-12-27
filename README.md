@@ -7,7 +7,7 @@
 1. **启动相机时关闭自动 HDR**（可开关，默认开）
    - 相机每次启动会把 HDR 模式重置为 `auto`（`CameraSettingsConfig.parseDefaultMenuSettingConfigMap()` 里 `pref_camera_hdr_mode_key_default_back_camera = "auto"`）。
    - 模块 hook `CameraSettingsConfig.getOptionKeyDefaultValue("pref_camera_hdr_mode_key", isFront)` 返回 `off`，让相机默认用关闭 HDR。
-2. **拍照 JPEG 图片质量**（60 / 70 / 80 / 90 / 100，默认 90）
+2. **拍照图片质量**（滑块 30-100，默认 90；JPEG 与 HEIF 高效图片存储都生效）
    - 相机所有 JPEG 质量设置点都走 `CameraConfig.j(default, "com.oplus.jpeg.quality.value")`。
    - 模块 hook `CameraConfig.j(int, String)` 返回用户选择的质量，降低照片体积。
 

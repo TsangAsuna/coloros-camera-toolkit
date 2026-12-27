@@ -10,6 +10,7 @@ public abstract class XC_MethodHook {
     public static class MethodHookParam {
         public Object[] args;
         public Object thisObject;
+        public java.lang.reflect.Member method;
 
         public Object getResult() {
             return null;
