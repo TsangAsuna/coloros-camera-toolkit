@@ -32,21 +32,31 @@ public class XposedEntry implements IXposedHookLoadPackage {
 
     private static final String TAG = "[CameraToolkit] ";
     private static final String CAMERA_PKG = "com.oplus.camera";
+    private static final String GALLERY_PKG = "com.coloros.gallery3d";
     private static final String MODULE_PKG = "com.tsang.cameratoolkit";
     private static final String PREFS_AUTHORITY = "com.tsang.cameratoolkit.prefs";
     private static final String CONFIG_REL_PATH = "Android/data/com.tsang.cameratoolkit/files/config.txt";
     private static final String HDR_KEY = "pref_camera_hdr_mode_key";
     private static final String JPEG_QUALITY_KEY = "com.oplus.jpeg.quality.value";
+    private static final String DATA_MANAGER_CLS = "com.oplus.camera.data.DataManager";
+    private static final String DATA_KEY_CLS = "t6.a";
+    private static final String HDR_DATA_KEY_HOLDER = "v8.a";
     private static final long CACHE_TTL_MS = 1000L;
 
     private XSharedPreferences prefs;
     private boolean hdrForced = false;
+    private Object hdrDataKey;
+    private boolean hdrKeyTried = false;
     private long lastLoad = 0L;
     private boolean hdrOff = MainActivity.DEF_HDR_OFF;
     private int quality = MainActivity.DEF_JPEG_QUALITY;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
+        if (GALLERY_PKG.equals(lpparam.packageName)) {
+            hookGalleryHasselblad(lpparam.classLoader);
+            return;
+        }
         if (!CAMERA_PKG.equals(lpparam.packageName)) {
             return;
         }
@@ -57,6 +67,8 @@ public class XposedEntry implements IXposedHookLoadPackage {
         }
         hookHdrDefault(lpparam.classLoader);
         hookJpegQuality(lpparam.classLoader);
+        hookDataManager(lpparam.classLoader);
+        hookResume(lpparam.classLoader);
     }
 
     private Application currentApp() {
@@ -136,19 +148,125 @@ public class XposedEntry implements IXposedHookLoadPackage {
         quality = Math.max(MainActivity.MIN_JPEG_QUALITY, Math.min(q, MainActivity.MAX_JPEG_QUALITY));
     }
 
+    private Object getHdrDataKey(ClassLoader cl) {
+        if (hdrDataKey != null || hdrKeyTried) {
+            return hdrDataKey;
+        }
+        hdrKeyTried = true;
+        try {
+            hdrDataKey = XposedHelpers.getStaticObjectField(
+                    XposedHelpers.findClass(HDR_DATA_KEY_HOLDER, cl), "h");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "HDR DataKey lookup failed: " + t);
+        }
+        return hdrDataKey;
+    }
+
+    private boolean isHdrKey(ClassLoader cl, Object key) {
+        Object hk = getHdrDataKey(cl);
+        return hk != null && hk == key;
+    }
+
+    /** Write "off" to the camera's HDR DataKey (DataManager.g(v8.a.h, "off")). */
+    private void enforceHdrOff(ClassLoader cl) {
+        try {
+            Object key = getHdrDataKey(cl);
+            if (key == null) {
+                return;
+            }
+            Object dm = XposedHelpers.callStaticMethod(
+                    XposedHelpers.findClass(DATA_MANAGER_CLS, cl), "getInstance");
+            XposedHelpers.callMethod(dm, "g", key, "off");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "enforce HDR off failed: " + t);
+        }
+    }
+
     private void forceHdrOffOnce(ClassLoader cl) {
         if (hdrForced) {
             return;
         }
         hdrForced = true;
+        enforceHdrOff(cl);
+        XposedBridge.log(TAG + "HDR forced off at startup");
+    }
+
+    /**
+     * Keep HDR off even if camera preferences are reset while the process is alive
+     * (OPCameraPro "apply" or the Hasselblad guide can write "auto" back).
+     */
+    private void hookDataManager(ClassLoader cl) {
         try {
-            Object dataKey = XposedHelpers.getStaticObjectField(XposedHelpers.findClass("v8.a", cl), "h");
-            Object dm = XposedHelpers.callStaticMethod(
-                    XposedHelpers.findClass("com.oplus.camera.data.DataManager", cl), "getInstance");
-            XposedHelpers.callMethod(dm, "g", dataKey, "off");
-            XposedBridge.log(TAG + "HDR forced off at startup");
+            Class<?> dm = XposedHelpers.findClass(DATA_MANAGER_CLS, cl);
+            Class<?> keyCls = XposedHelpers.findClass(DATA_KEY_CLS, cl);
+            XposedHelpers.findAndHookMethod(dm, "g", keyCls, Object.class, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length >= 2) {
+                        refreshConfig();
+                        if (hdrOff && isHdrKey(cl, param.args[0])) {
+                            param.args[1] = "off";
+                        }
+                    }
+                }
+            });
+            XposedHelpers.findAndHookMethod(dm, "h", keyCls, Object.class, boolean.class, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length >= 2) {
+                        refreshConfig();
+                        if (hdrOff && isHdrKey(cl, param.args[0])) {
+                            param.args[1] = "off";
+                        }
+                    }
+                }
+            });
+            XposedHelpers.findAndHookMethod(dm, "c", keyCls, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length >= 1) {
+                        refreshConfig();
+                        if (hdrOff && isHdrKey(cl, param.args[0])) {
+                            param.setResult("off");
+                        }
+                    }
+                }
+            });
+            XposedHelpers.findAndHookMethod(dm, "b", keyCls, Object.class, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length >= 1) {
+                        refreshConfig();
+                        if (hdrOff && isHdrKey(cl, param.args[0])) {
+                            param.setResult("off");
+                        }
+                    }
+                }
+            });
+            XposedBridge.log(TAG + "DataManager HDR guard installed");
         } catch (Throwable t) {
-            XposedBridge.log(TAG + "force HDR off failed: " + t);
+            XposedBridge.log(TAG + "DataManager HDR guard failed: " + t);
+        }
+    }
+
+    private void hookResume(ClassLoader cl) {
+        String[] candidates = {"j6.y", "com.oplus.camera.Camera"};
+        for (String cls : candidates) {
+            try {
+                XposedHelpers.findAndHookMethod(cls, cl, "onResume", new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        refreshConfig();
+                        if (hdrOff) {
+                            enforceHdrOff(cl);
+                        }
+                    }
+                });
+                XposedBridge.log(TAG + "Resume HDR guard installed on " + cls);
+                return;
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + "Resume HDR guard failed on " + cls + ": " + t);
+            }
         }
     }
 
@@ -172,6 +290,63 @@ public class XposedEntry implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + "HDR hook installed");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "HDR hook failed: " + t);
+        }
+    }
+
+    private static final String[] HASSELBLAD_TAGS = {
+            "com.oplus.camera.support.custom.hasselblad.watermark",
+            "com.oplus.use.hasselblad.style.support",
+            "com.oplus.professional.use.hasselblad.style.support",
+            "com.oplus.camera.hasselblad.super.definition.support",
+    };
+
+    private static boolean isHasselbladTag(Object arg) {
+        if (!(arg instanceof String)) {
+            return false;
+        }
+        for (String tag : HASSELBLAD_TAGS) {
+            if (tag.equals(arg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gallery (coloros.gallery3d) gates the "哈苏定制水印" watermark section and rendering on
+     * vendor tag / feature flags that are off on non-Hasselblad devices like Ace 5.
+     * Force the Hasselblad tags on inside the gallery process.
+     */
+    private void hookGalleryHasselblad(ClassLoader cl) {
+        try {
+            Class<?> c = XposedHelpers.findClass(
+                    "com.oplus.ocs.camera.ipusdk.processunit.BaseProcessUnitSDK", cl);
+            XposedHelpers.findAndHookMethod(c, "getVendorTagConfig", String.class, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length == 1 && isHasselbladTag(param.args[0])) {
+                        param.setResult("1");
+                    }
+                }
+            });
+            XposedBridge.log(TAG + "gallery vendor tag hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "gallery vendor tag hook failed: " + t);
+        }
+        try {
+            Class<?> c = XposedHelpers.findClass(
+                    "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils", cl);
+            XposedHelpers.findAndHookMethod(c, "getVendorTagConfig", String.class, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length == 1 && isHasselbladTag(param.args[0])) {
+                        param.setResult("1");
+                    }
+                }
+            });
+            XposedBridge.log(TAG + "gallery ApsUtils hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "gallery ApsUtils hook failed: " + t);
         }
     }
 
