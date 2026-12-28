@@ -1,4 +1,4 @@
-package com.tsang.cameratoolkit;
+package io.github.tsangasuna.cameratoolkit;
 
 import android.app.Application;
 import android.content.ContentResolver;
@@ -33,9 +33,9 @@ public class XposedEntry implements IXposedHookLoadPackage {
     private static final String TAG = "[CameraToolkit] ";
     private static final String CAMERA_PKG = "com.oplus.camera";
     private static final String GALLERY_PKG = "com.coloros.gallery3d";
-    private static final String MODULE_PKG = "com.tsang.cameratoolkit";
-    private static final String PREFS_AUTHORITY = "com.tsang.cameratoolkit.prefs";
-    private static final String CONFIG_REL_PATH = "Android/data/com.tsang.cameratoolkit/files/config.txt";
+    private static final String MODULE_PKG = "io.github.tsangasuna.cameratoolkit";
+    private static final String PREFS_AUTHORITY = "io.github.tsangasuna.cameratoolkit.prefs";
+    private static final String CONFIG_REL_PATH = "Android/data/io.github.tsangasuna.cameratoolkit/files/config.txt";
     private static final String HDR_KEY = "pref_camera_hdr_mode_key";
     private static final String JPEG_QUALITY_KEY = "com.oplus.jpeg.quality.value";
     private static final String DATA_MANAGER_CLS = "com.oplus.camera.data.DataManager";

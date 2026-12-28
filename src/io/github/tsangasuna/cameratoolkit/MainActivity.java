@@ -1,4 +1,4 @@
-package com.tsang.cameratoolkit;
+package io.github.tsangasuna.cameratoolkit;
 
 import android.app.Activity;
 import android.content.SharedPreferences;

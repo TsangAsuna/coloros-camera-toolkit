@@ -1,4 +1,4 @@
-package com.tsang.cameratoolkit;
+package io.github.tsangasuna.cameratoolkit;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

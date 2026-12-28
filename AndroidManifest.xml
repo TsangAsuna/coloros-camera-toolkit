@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.tsang.cameratoolkit"
-    android:versionCode="1"
-    android:versionName="1.0">
+    package="io.github.tsangasuna.cameratoolkit"
+    android:versionCode="2"
+    android:versionName="1.1">
 
     <uses-sdk
         android:minSdkVersion="29"
@@ -24,7 +24,7 @@
 
         <provider
             android:name=".PrefsProvider"
-            android:authorities="com.tsang.cameratoolkit.prefs"
+            android:authorities="io.github.tsangasuna.cameratoolkit.prefs"
             android:exported="true" />
 
         <meta-data
@@ -32,7 +32,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="ColorOS 相机工具箱：启动相机时关闭自动 HDR，拍照 JPEG 图片质量可调" />
+            android:value="ColorOS 相机工具箱：启动相机时关闭自动 HDR，拍照 JPEG/HEIF 图片质量可调" />
         <meta-data
             android:name="xposedminversion"
             android:value="93" />
